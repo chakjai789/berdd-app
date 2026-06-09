@@ -43,11 +43,34 @@ CREATE TABLE comments_votes (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- 6. Create profiles table
+CREATE TABLE profiles (
+    id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+    display_name VARCHAR(100),
+    avatar_url TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 7. Create member_saved_numbers table
+CREATE TABLE member_saved_numbers (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+    type VARCHAR(50) NOT NULL,
+    serial VARCHAR(100) NOT NULL,
+    name VARCHAR(255),
+    notes TEXT,
+    price NUMERIC(15, 2),
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- Create indexes for performance
 CREATE INDEX idx_assets_type ON assets(type);
 CREATE INDEX idx_assets_serial ON assets(serial);
 CREATE INDEX idx_transactions_asset ON transactions(asset_id);
 CREATE INDEX idx_comments_asset ON comments_votes(asset_id);
+CREATE INDEX idx_member_numbers_user_id ON member_saved_numbers(user_id);
 
 -- 6. Insert seed data
 INSERT INTO assets (type, serial, price, status, sentiment_score, popularity_index, tags, description) VALUES

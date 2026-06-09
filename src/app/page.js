@@ -2,355 +2,261 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { db } from "@/lib/db";
-import MetricCard from "@/components/MetricCard";
-import { 
-  Flame, 
-  Coins, 
-  Heart, 
-  ShieldCheck, 
-  Eye, 
-  ArrowRight, 
-  FileText,
-  BadgeAlert,
-  Search,
-  Filter
+import {
+  ArrowRight,
+  TrendingUp,
+  Shield,
+  Users,
+  Star,
+  Zap,
+  Globe,
+  ChevronDown,
+  BarChart3,
+  Coins,
+  CheckCircle2,
+  Heart,
+  Sparkles,
 } from "lucide-react";
 
-export default function DashboardPage() {
-  const [assets, setAssets] = useState([]);
-  const [transactions, setTransactions] = useState([]);
-  const [filterType, setFilterType] = useState("all");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [loading, setLoading] = useState(true);
+const features = [
+  {
+    icon: Coins,
+    title: "สลาก & เบอร์มงคล",
+    desc: "บันทึกหมายเลขสลาก เบอร์โทรศัพท์ และป้ายทะเบียนมงคลของคุณ พร้อมวิเคราะห์ความเชื่อและราคาตลาด",
+    color: "gold",
+  },
+  {
+    icon: BarChart3,
+    title: "Market Intelligence",
+    desc: "ระบบ Sentiment Index ที่วิเคราะห์แนวโน้มความเชื่อของตลาด ช่วยให้คุณตัดสินใจได้ดีขึ้น",
+    color: "bull",
+  },
+  {
+    icon: Shield,
+    title: "KYC & Custody",
+    desc: "ระบบ Hub Operator ที่ผ่านการตรวจสอบ KYC สำหรับการเก็บรักษาและยืนยันสินทรัพย์",
+    color: "default",
+  },
+];
 
-  // Global calculations
-  const [totals, setTotals] = useState({
-    totalValue: 0,
-    avgSentiment: 50,
-    totalTx: 0,
-    totalTxVolume: 0
-  });
+const stats = [
+  { label: "สินทรัพย์ที่ registered", value: "6,400+" },
+  { label: "Hub Operators", value: "12 Nodes" },
+  { label: "Total Trade Volume", value: "฿ 25M+" },
+  { label: "Members Active", value: "1,800+" },
+];
+
+export default function LandingPage() {
+  const [mounted, setMounted] = useState(false);
+  const router = useRouter();
 
   useEffect(() => {
-    async function loadData() {
+    setMounted(true);
+
+    // If user is already logged in, redirect to /profile
+    let active = true;
+    (async () => {
       try {
-        setLoading(true);
-        const allAssets = await db.getAssets();
-        const allTxs = await db.getTransactions();
-        
-        setAssets(allAssets);
-        setTransactions(allTxs);
-
-        // Calculations
-        const activeAssets = allAssets.filter(a => a.status !== 'sold');
-        const totalVal = activeAssets.reduce((acc, curr) => acc + curr.price, 0);
-        const avgSenti = allAssets.length > 0 
-          ? allAssets.reduce((acc, curr) => acc + parseFloat(curr.sentiment_score), 0) / allAssets.length 
-          : 50;
-        
-        const txVol = allTxs.reduce((acc, curr) => acc + curr.price, 0);
-
-        setTotals({
-          totalValue: totalVal,
-          avgSentiment: Math.round(avgSenti * 10) / 10,
-          totalTx: allTxs.length,
-          totalTxVolume: txVol
-        });
+        const currentUser = await db.getCurrentUser();
+        if (active && currentUser) {
+          router.replace("/profile");
+        }
       } catch (err) {
-        console.error("Failed to load dashboard data", err);
-      } finally {
-        setLoading(false);
+        console.error("Auth check failed", err);
       }
-    }
-    loadData();
-  }, []);
-
-  // Filter & Search Logic
-  const filteredAssets = assets.filter(asset => {
-    const matchesType = filterType === "all" || asset.type === filterType;
-    const matchesSearch = asset.serial.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          asset.tags.some(tag => tag.toLowerCase().includes(searchQuery.toLowerCase()));
-    return matchesType && matchesSearch;
-  });
-
-  const getAssetTypeLabel = (type) => {
-    switch (type) {
-      case 'lottery': return 'สลากกินแบ่ง';
-      case 'phone': return 'เบอร์มงคล';
-      case 'plate': return 'ทะเบียนรถ';
-      default: return 'สินทรัพย์';
-    }
-  };
-
-  const getStatusBadge = (status) => {
-    switch (status) {
-      case 'in_custody':
-        return <span className="bg-gold-dark/40 text-gold-accent px-2.5 py-0.5 rounded text-[10px] uppercase font-bold border border-gold-primary/30">In Custody</span>;
-      case 'verified':
-        return <span className="bg-bull-dark/40 text-bull-primary px-2.5 py-0.5 rounded text-[10px] uppercase font-bold border border-bull-primary/30">Verified</span>;
-      case 'sold':
-        return <span className="bg-slate-800 text-slate-400 px-2.5 py-0.5 rounded text-[10px] uppercase font-bold border border-slate-700">Sold</span>;
-      default:
-        return <span className="bg-bear-dark/40 text-bear-primary px-2.5 py-0.5 rounded text-[10px] uppercase font-bold border border-bear-primary/30">Pending</span>;
-    }
-  };
+    })();
+    return () => {
+      active = false;
+    };
+  }, [router]);
 
   return (
-    <div className="space-y-6">
-      {/* 1. Terminal Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-4 border-b border-panel-border/50">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-extrabold font-sans text-white tracking-tight uppercase flex items-center gap-2">
-            <span className="h-3.5 w-3.5 bg-gradient-to-br from-gold-primary to-amber-500 rounded-sm"></span>
-            Number Intelligence Terminal
-          </h1>
-          <p className="text-slate-400 text-sm mt-1">ระบบวิเคราะห์ข้อมูล และค้นหาราคาเหมาะสมสำหรับสินทรัพย์ความเชื่อดิจิทัล</p>
-        </div>
-        <div className="flex items-center gap-2 font-mono text-xs bg-panel-bg border border-panel-border px-3 py-1.5 rounded">
-          <span className="h-2 w-2 rounded-full bg-bull-primary animate-ping"></span>
-          <span className="text-slate-400">MARKET DATA STATUS:</span>
-          <span className="text-bull-primary font-bold">LIVE (ONLINE)</span>
-        </div>
-      </div>
+    <div className="min-h-screen">
+      {/* ── HERO SECTION ── */}
+      <section className="relative pt-16 pb-24 px-4 overflow-hidden">
+        {/* Background glow */}
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-gradient-to-b from-gold-primary/5 to-transparent pointer-events-none" />
 
-      {/* 2. Metric Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <MetricCard
-          title="Total Assets Under Custody"
-          value={`฿${totals.totalValue.toLocaleString()}`}
-          subValue={`${assets.filter(a => a.status === 'in_custody').length} verified vaults`}
-          trend="up"
-          trendText="+12.4% MoM"
-          icon={Coins}
-          variant="gold"
-        />
-        <MetricCard
-          title="Market Sentiment Score"
-          value={`${totals.avgSentiment} / 100`}
-          subValue="Consensus: Strongly Bullish"
-          trend="up"
-          trendText="▲ High Demand"
-          icon={Flame}
-          variant="bull"
-        />
-        <MetricCard
-          title="Total Trade Volume"
-          value={`฿${totals.totalTxVolume.toLocaleString()}`}
-          subValue={`Executed through ${totals.totalTx} deals`}
-          trend="up"
-          trendText="+45.2% (24h)"
-          icon={Heart}
-          variant="default"
-        />
-        <MetricCard
-          title="Consensus Operator Hubs"
-          value="5 Nodes Active"
-          subValue="KYC/Custody nodes active"
-          trend="neutral"
-          trendText="Perfect Sync"
-          icon={ShieldCheck}
-          variant="default"
-        />
-      </div>
-
-      {/* 3. Main Dashboard Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* Left 2 Columns: Assets List */}
-        <div className="lg:col-span-2 space-y-4">
-          <div className="bg-panel-bg border border-panel-border rounded-lg p-5">
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-5">
-              <div>
-                <h2 className="text-base font-bold uppercase tracking-wider text-slate-200">Belief Assets Registry</h2>
-                <p className="text-[11px] text-slate-500 font-mono mt-0.5">Verified assets awaiting trading matchmaking</p>
-              </div>
-              
-              {/* Filter controls */}
-              <div className="flex flex-wrap items-center gap-2">
-                {["all", "lottery", "phone", "plate"].map((t) => (
-                  <button
-                    key={t}
-                    onClick={() => setFilterType(t)}
-                    className={`px-3 py-1 text-xs rounded font-mono border transition-all ${
-                      filterType === t 
-                        ? "bg-gold-primary text-black border-gold-primary font-bold" 
-                        : "text-slate-400 border-panel-border bg-panel-header hover:text-slate-200"
-                    }`}
-                  >
-                    {t === 'all' ? 'ทั้งหมด' : getAssetTypeLabel(t)}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Search Input */}
-            <div className="relative mb-4">
-              <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-500">
-                <Search className="h-4 w-4" />
-              </span>
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="ค้นหาตามตัวเลข หรือ แท็กความเชื่อ (เช่น 9999, โชคลาภ, เลขหาม)..."
-                className="w-full bg-[#05070f] border border-panel-border rounded py-2 pl-10 pr-4 text-sm font-mono text-slate-200 placeholder-slate-600 focus:outline-none focus:border-gold-primary transition-colors"
-              />
-            </div>
-
-            {/* Table layout for Bloomberg style */}
-            <div className="overflow-x-auto">
-              {loading ? (
-                <div className="text-center py-10 font-mono text-slate-500 text-sm">
-                  <span className="inline-block animate-spin mr-2">⚙</span> Loading market records...
-                </div>
-              ) : filteredAssets.length === 0 ? (
-                <div className="text-center py-10 font-mono text-slate-500 text-sm flex flex-col items-center gap-2">
-                  <BadgeAlert className="h-8 w-8 text-gold-accent" />
-                  <span>No assets match search query</span>
-                </div>
-              ) : (
-                <table className="w-full text-left text-xs font-mono border-collapse">
-                  <thead>
-                    <tr className="border-b border-panel-border text-slate-500 select-none">
-                      <th className="py-2.5 px-3 uppercase tracking-wider font-semibold">Asset Number</th>
-                      <th className="py-2.5 px-3 uppercase tracking-wider font-semibold">Category</th>
-                      <th className="py-2.5 px-3 uppercase tracking-wider font-semibold text-right">Ask Price</th>
-                      <th className="py-2.5 px-3 uppercase tracking-wider font-semibold text-center">Sentiment</th>
-                      <th className="py-2.5 px-3 uppercase tracking-wider font-semibold text-center">Status</th>
-                      <th className="py-2.5 px-3 text-right">View</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-panel-border/40">
-                    {filteredAssets.map((asset) => (
-                      <tr 
-                        key={asset.id} 
-                        className="hover:bg-panel-header/50 transition-colors group"
-                      >
-                        <td className="py-3 px-3">
-                          <div className="flex flex-col">
-                            <span className="text-sm font-bold text-white font-sans tracking-tight">{asset.serial}</span>
-                            <div className="flex flex-wrap gap-1 mt-1">
-                              {asset.tags.slice(0, 2).map((tag, i) => (
-                                <span key={i} className="bg-panel-header text-slate-400 px-1 py-0.5 rounded text-[9px]">
-                                  #{tag}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                        </td>
-                        <td className="py-3 px-3 text-slate-400">
-                          {getAssetTypeLabel(asset.type)}
-                        </td>
-                        <td className="py-3 px-3 text-right font-sans font-bold text-gold-accent text-sm">
-                          ฿{asset.price.toLocaleString()}
-                        </td>
-                        <td className="py-3 px-3 text-center">
-                          <div className="inline-flex items-center gap-1 font-bold">
-                            <span className={asset.sentiment_score >= 80 ? 'text-bull-primary' : asset.sentiment_score >= 50 ? 'text-slate-300' : 'text-bear-primary'}>
-                              {asset.sentiment_score}%
-                            </span>
-                            <span className="text-[9px] text-slate-500">({asset.popularity_index})</span>
-                          </div>
-                        </td>
-                        <td className="py-3 px-3 text-center">
-                          {getStatusBadge(asset.status)}
-                        </td>
-                        <td className="py-3 px-3 text-right">
-                          <Link 
-                            href={`/asset/${asset.id}`}
-                            className="bg-[#05070f] border border-panel-border hover:border-gold-primary hover:text-gold-accent px-3 py-1.5 rounded transition-all text-[11px] inline-flex items-center gap-1 group-hover:bg-panel-border/30"
-                          >
-                            <Eye className="h-3.5 w-3.5" /> Terminal
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
+        <div className="max-w-5xl mx-auto text-center relative z-10">
+          {/* Badge */}
+          <div className="inline-flex items-center gap-2 bg-panel-bg border border-gold-primary/20 rounded-full px-4 py-1.5 mb-8 animate-fade-in">
+            <span className="h-2 w-2 rounded-full bg-bull-primary animate-pulse" />
+            <span className="text-xs font-mono text-gold-accent uppercase tracking-widest">
+              Number Operating System v1.0
+            </span>
           </div>
-        </div>
 
-        {/* Right 1 Column: Feeds & Belief Sentiment Indexes */}
-        <div className="space-y-6">
-          
-          {/* Price Discovery Feed */}
-          <div className="bg-panel-bg border border-panel-border rounded-lg p-5 font-mono">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-200 mb-4 flex items-center gap-1.5">
-              <FileText className="h-4 w-4 text-gold-accent" />
-              Price Discovery Feed
-            </h2>
-            <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
-              {loading ? (
-                <div className="text-xs text-slate-500">Loading feed...</div>
-              ) : transactions.length === 0 ? (
-                <div className="text-xs text-slate-500">No transactions recorded yet.</div>
-              ) : (
-                transactions.map((tx) => (
-                  <div 
-                    key={tx.id} 
-                    className="border-l-2 border-gold-primary pl-3 py-1 text-xs space-y-1 hover:bg-[#12182e]/20 transition-colors"
-                  >
-                    <div className="flex justify-between items-center">
-                      <span className="font-bold text-white font-sans">{tx.assets?.serial || 'Unknown'}</span>
-                      <span className="text-[10px] text-slate-500">{new Date(tx.created_at).toLocaleDateString()}</span>
-                    </div>
-                    <div className="text-slate-400 flex justify-between">
-                      <span>Deal Price:</span>
-                      <span className="text-gold-accent font-bold font-sans">฿{tx.price.toLocaleString()}</span>
-                    </div>
-                    <div className="text-[10px] text-slate-500 truncate">
-                      <span>Buyer: {tx.buyer}</span>
-                    </div>
-                  </div>
-                ))
-              )}
+          {/* Brand name BerDD + tagline */}
+          <div className="mb-6 flex items-center justify-center gap-4">
+            <div className="h-16 w-16 md:h-20 md:w-20 rounded-xl bg-gradient-to-br from-gold-primary to-amber-500 flex items-center justify-center text-black font-black font-sans text-4xl md:text-5xl shadow-lg shadow-gold-primary/30">
+              ฿
             </div>
-            
-            <Link 
-              href="/marketplace"
-              className="w-full text-center block mt-4 border border-panel-border bg-[#05070f] hover:border-gold-primary hover:text-gold-accent transition-colors py-2 rounded text-xs text-slate-400 font-bold"
+            <span className="text-5xl md:text-7xl font-extrabold text-white tracking-tight">
+              BerDD
+            </span>
+          </div>
+
+          {/* Headline */}
+          <h1 className="text-4xl md:text-6xl font-extrabold text-white leading-tight tracking-tight mb-6">
+            บริหาร
+            <span className="bg-gradient-to-r from-gold-primary via-amber-400 to-gold-accent bg-clip-text text-transparent">
+              {" "}
+              ความเชื่อ
+            </span>
+            <br />
+            ด้วยระบบปฏิบัติการตัวเลข
+          </h1>
+
+          <p className="text-slate-400 text-lg md:text-xl max-w-2xl mx-auto mb-4 leading-relaxed">
+            BerDD — The Number Operating System สำหรับบริหารจัดการสินทรัพย์เชิงความเชื่อ
+          </p>
+          <p className="text-slate-500 text-sm md:text-base font-mono max-w-2xl mx-auto mb-10">
+            บันทึกหมายเลขสลาก เบอร์มงคล และป้ายทะเบียนของคุณ พร้อมวิเคราะห์ Sentiment
+            Index และราคาตลาดแบบเรียลไทม์
+          </p>
+
+          {/* CTA */}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-16">
+            <Link
+              href="/login"
+              className="group flex items-center gap-2 bg-gold-primary hover:bg-amber-400 text-black font-bold px-8 py-3.5 rounded-lg transition-all text-base shadow-lg shadow-gold-primary/20 hover:shadow-gold-primary/40 hover:scale-105"
             >
-              Enter Order Book Marketplace
+              เริ่มต้นใช้งาน
+              <ArrowRight className="h-5 w-5 group-hover:translate-x-1 transition-transform" />
+            </Link>
+            <Link
+              href="/login"
+              className="flex items-center gap-2 bg-panel-bg border border-panel-border hover:border-gold-primary/50 text-slate-300 hover:text-gold-accent px-8 py-3.5 rounded-lg transition-all text-base"
+            >
+              ดู Dashboard
             </Link>
           </div>
 
-          {/* Belief Index Trends */}
-          <div className="bg-panel-bg border border-panel-border rounded-lg p-5 font-mono">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-200 mb-3 flex items-center gap-1.5">
-              <Flame className="h-4 w-4 text-bull-primary" />
-              Metaphysical Index Trends
-            </h2>
-            <p className="text-[10px] text-slate-500 mb-4">Trending tag coefficients driving sentiment analysis</p>
-            
-            <div className="space-y-3 text-xs">
-              <div className="flex justify-between items-center py-2 border-b border-panel-border/30">
-                <span className="text-slate-300">#มหาบารมี (8888, 9999)</span>
-                <span className="text-bull-primary font-bold flex items-center gap-0.5">▲ +24.8%</span>
+          {/* Terminal Preview */}
+          <div className="relative max-w-3xl mx-auto group">
+            <div className="absolute inset-0 bg-gradient-to-b from-gold-primary/10 to-transparent blur-2xl opacity-50" />
+            <div className="relative bg-panel-bg border border-panel-border rounded-xl overflow-hidden shadow-2xl">
+              {/* Window controls */}
+              <div className="flex items-center gap-2 px-4 py-3 bg-[#03050a] border-b border-panel-border">
+                <span className="h-3 w-3 rounded-full bg-red-500/80" />
+                <span className="h-3 w-3 rounded-full bg-yellow-500/80" />
+                <span className="h-3 w-3 rounded-full bg-green-500/80" />
+                <span className="ml-3 text-xs font-mono text-slate-500">
+                  berdd-app — Number Intelligence Terminal
+                </span>
               </div>
-              <div className="flex justify-between items-center py-2 border-b border-panel-border/30">
-                <span className="text-slate-300">#เลขมังกร (789, 289)</span>
-                <span className="text-bull-primary font-bold flex items-center gap-0.5">▲ +15.3%</span>
-              </div>
-              <div className="flex justify-between items-center py-2 border-b border-panel-border/30">
-                <span className="text-slate-300">#เลขเรียงบารมี (123456)</span>
-                <span className="text-slate-400 font-bold flex items-center gap-0.5">▶ +0.2%</span>
-              </div>
-              <div className="flex justify-between items-center py-2 border-b border-panel-border/30">
-                <span className="text-slate-300">#เลขทะเบียนประมูลเทพ</span>
-                <span className="text-bull-primary font-bold flex items-center gap-0.5">▲ +32.1%</span>
-              </div>
-              <div className="flex justify-between items-center py-2">
-                <span className="text-slate-300">#สลากงวดพิเศษ</span>
-                <span className="text-bear-primary font-bold flex items-center gap-0.5">▼ -8.4%</span>
+              {/* Preview content */}
+              <div className="p-6 space-y-3 font-mono text-sm">
+                <div className="flex items-center gap-2 text-bull-primary">
+                  <span className="h-2 w-2 rounded-full bg-bull-primary animate-ping" />
+                  <span className="text-xs uppercase tracking-widest">Live Market Data</span>
+                </div>
+                <div className="flex gap-6 text-xs">
+                  <div>
+                    <span className="text-slate-500">999999</span>
+                    <span className="text-slate-300 ml-3">฿50,000</span>
+                    <span className="text-bull-primary ml-2">▲ 92%</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">0988888888</span>
+                    <span className="text-slate-300 ml-3">฿1,250,000</span>
+                    <span className="text-bull-primary ml-2">▲ 98%</span>
+                  </div>
+                </div>
+                <div className="mt-4 p-3 bg-[#03050a] border border-panel-border rounded text-xs text-slate-400">
+                  SYSTEM READY — LOCAL_MOCK_FALLBACK ACTIVE
+                </div>
               </div>
             </div>
           </div>
-
         </div>
-      </div>
+
+        {/* Scroll indicator */}
+        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1 animate-bounce">
+          <span className="text-slate-600 text-xs font-mono">Scroll</span>
+          <ChevronDown className="h-4 w-4 text-slate-600" />
+        </div>
+      </section>
+
+      {/* ── STATS BAR ── */}
+      <section className="border-y border-panel-border bg-panel-header py-8 px-4">
+        <div className="max-w-5xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-8">
+          {stats.map((stat) => (
+            <div key={stat.label} className="text-center">
+              <div className="text-2xl md:text-3xl font-extrabold text-gold-accent font-sans">
+                {stat.value}
+              </div>
+              <div className="text-slate-500 text-xs mt-1 font-mono uppercase tracking-wider">
+                {stat.label}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ── FEATURES ── */}
+      <section className="py-20 px-4">
+        <div className="max-w-5xl mx-auto">
+          <div className="text-center mb-14">
+            <h2 className="text-3xl md:text-4xl font-extrabold text-white mb-4">
+              ระบบที่ครอบคลุมทุกความต้องการ
+            </h2>
+            <p className="text-slate-400 text-lg max-w-xl mx-auto">
+              ตั้งแต่การบันทึกหมายเลขส่วนตัว ไปจนถึงการวิเคราะห์ตลาดระดับ Fintech
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {features.map((f) => {
+              const Icon = f.icon;
+              return (
+                <div
+                  key={f.title}
+                  className={`bg-panel-bg border border-panel-border rounded-xl p-6 hover:border-gold-primary/30 transition-all group ${
+                    f.color === "gold" ? "hover:shadow-lg hover:shadow-gold-primary/5" : ""
+                  }`}
+                >
+                  <div
+                    className={`h-12 w-12 rounded-lg flex items-center justify-center mb-4 ${
+                      f.color === "gold"
+                        ? "bg-gold-primary/10 text-gold-accent"
+                        : f.color === "bull"
+                        ? "bg-bull-primary/10 text-bull-primary"
+                        : "bg-panel-border/50 text-slate-400"
+                    }`}
+                  >
+                    <Icon className="h-6 w-6" />
+                  </div>
+                  <h3 className="text-lg font-bold text-white mb-2">{f.title}</h3>
+                  <p className="text-slate-400 text-sm leading-relaxed">{f.desc}</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* ── CTA BANNER ── */}
+      <section className="py-16 px-4 border-t border-panel-border">
+        <div className="max-w-4xl mx-auto bg-gradient-to-r from-gold-primary/10 via-panel-bg to-bull-primary/10 border border-panel-border rounded-2xl p-10 text-center">
+          <Sparkles className="h-10 w-10 text-gold-accent mx-auto mb-4" />
+          <h2 className="text-2xl md:text-3xl font-extrabold text-white mb-4">
+            พร้อมเริ่มต้นแล้วหรือยัง?
+          </h2>
+          <p className="text-slate-400 mb-8 max-w-lg mx-auto">
+            ร่วมเป็นส่วนหนึ่งของ BerDD Number Intelligence Terminal บริหารจัดการความเชื่อของคุณอย่างเป็นระบบ
+          </p>
+          <Link
+            href="/login"
+            className="inline-flex items-center gap-2 bg-gold-primary hover:bg-amber-400 text-black font-bold px-8 py-3.5 rounded-lg transition-all shadow-lg shadow-gold-primary/20 hover:scale-105"
+          >
+            เริ่มต้นใช้งาน
+            <ArrowRight className="h-5 w-5" />
+          </Link>
+        </div>
+      </section>
     </div>
   );
 }

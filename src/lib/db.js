@@ -418,5 +418,190 @@ export const db = {
         };
       });
     }
+  },
+
+  // ----------------------------------------------------
+  // 4. Auth Functions (Member Auth)
+  // ----------------------------------------------------
+
+  // Sign up new user
+  signUp: async (email, password, displayName) => {
+    if (IS_LIVE_DB) {
+      const supabase = await getSupabase();
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { display_name: displayName }
+        }
+      });
+      if (error) throw error;
+      return data;
+    } else {
+      // Mock: create user in localStorage
+      const users = JSON.parse(localStorage.getItem('berdd_users') || '[]');
+      const existingUser = users.find(u => u.email === email);
+      if (existingUser) {
+        throw new Error('User already exists');
+      }
+      const newUser = {
+        id: crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2, 15),
+        email,
+        password, // In real app, this should be hashed
+        display_name: displayName,
+        created_at: new Date().toISOString()
+      };
+      users.push(newUser);
+      localStorage.setItem('berdd_users', JSON.stringify(users));
+      // Auto sign in
+      localStorage.setItem('berdd_current_user', JSON.stringify(newUser));
+      return { user: newUser, session: { user: newUser } };
+    }
+  },
+
+  // Sign in existing user
+  signIn: async (email, password) => {
+    if (IS_LIVE_DB) {
+      const supabase = await getSupabase();
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password
+      });
+      if (error) throw error;
+      return data;
+    } else {
+      // Mock: validate credentials from localStorage
+      const users = JSON.parse(localStorage.getItem('berdd_users') || '[]');
+      const user = users.find(u => u.email === email && u.password === password);
+      if (!user) {
+        throw new Error('Invalid email or password');
+      }
+      localStorage.setItem('berdd_current_user', JSON.stringify(user));
+      return { user, session: { user } };
+    }
+  },
+
+  // Sign out current user
+  signOut: async () => {
+    if (IS_LIVE_DB) {
+      const supabase = await getSupabase();
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+    } else {
+      localStorage.removeItem('berdd_current_user');
+    }
+  },
+
+  // Get current authenticated user
+  getCurrentUser: async () => {
+    if (IS_LIVE_DB) {
+      const supabase = await getSupabase();
+      const { data: { user }, error } = await supabase.auth.getUser();
+      if (error) throw error;
+      if (!user) return null;
+      // Fetch profile for display name
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('display_name')
+        .eq('id', user.id)
+        .single();
+      return {
+        id: user.id,
+        email: user.email,
+        display_name: profile?.display_name || user.email
+      };
+    } else {
+      const userStr = localStorage.getItem('berdd_current_user');
+      return userStr ? JSON.parse(userStr) : null;
+    }
+  },
+
+  // ----------------------------------------------------
+  // 5. Member Saved Numbers CRUD
+  // ----------------------------------------------------
+
+  // Get all saved numbers for a user
+  getMemberNumbers: async (userId) => {
+    if (IS_LIVE_DB) {
+      const supabase = await getSupabase();
+      const { data, error } = await supabase
+        .from('member_saved_numbers')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return data;
+    } else {
+      const allNumbers = getLocalStorageData('berdd_member_numbers', []);
+      return allNumbers.filter(n => n.user_id === userId);
+    }
+  },
+
+  // Add a new saved number
+  addMemberNumber: async (userId, { type, serial, name, notes, price }) => {
+    const newNumber = {
+      id: crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2, 15),
+      user_id: userId,
+      type: type || 'phone',
+      serial,
+      name: name || '',
+      notes: notes || '',
+      price: parseFloat(price) || 0,
+      created_at: new Date().toISOString()
+    };
+
+    if (IS_LIVE_DB) {
+      const supabase = await getSupabase();
+      const { data, error } = await supabase
+        .from('member_saved_numbers')
+        .insert([newNumber])
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    } else {
+      const allNumbers = getLocalStorageData('berdd_member_numbers', []);
+      allNumbers.unshift(newNumber);
+      setLocalStorageData('berdd_member_numbers', allNumbers);
+      return newNumber;
+    }
+  },
+
+  // Update a saved number
+  updateMemberNumber: async (id, updates) => {
+    if (IS_LIVE_DB) {
+      const supabase = await getSupabase();
+      const { data, error } = await supabase
+        .from('member_saved_numbers')
+        .update(updates)
+        .eq('id', id)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    } else {
+      const allNumbers = getLocalStorageData('berdd_member_numbers', []);
+      const index = allNumbers.findIndex(n => n.id === id);
+      if (index === -1) return null;
+      allNumbers[index] = { ...allNumbers[index], ...updates };
+      setLocalStorageData('berdd_member_numbers', allNumbers);
+      return allNumbers[index];
+    }
+  },
+
+  // Delete a saved number
+  deleteMemberNumber: async (id) => {
+    if (IS_LIVE_DB) {
+      const supabase = await getSupabase();
+      const { error } = await supabase
+        .from('member_saved_numbers')
+        .delete()
+        .eq('id', id);
+      if (error) throw error;
+    } else {
+      const allNumbers = getLocalStorageData('berdd_member_numbers', []);
+      const filtered = allNumbers.filter(n => n.id !== id);
+      setLocalStorageData('berdd_member_numbers', filtered);
+    }
   }
 };
